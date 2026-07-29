@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <title>Tab Harbor — 预览 Demo</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page">
+    <h1>Tab Harbor — 预览<span class="dot">.</span></h1>
+    <p class="lead">这是用一组「假的」标签页跑出来的效果，纯看分组 / 起名 / 搜索是否对味。双击即可打开，不用安装。</p>
+    <div class="demo-banner">演示模式：恢复/删除只在本页生效，不会动你真实的标签页。名字可点开直接改。</div>
+
+    <div class="toolbar">
+      <label class="search">
+        <span class="icon">⌕</span>
+        <input id="q" type="search" placeholder="搜标题或网址…（试试输入 sony、react、tokyo）" autocomplete="off" />
+      </label>
+    </div>
+
+    <div id="list"></div>
+  </div>
+
+  <script src="core.js"></script>
+  <script>
+  /* ---- mock tabs: a realistically messy window ---- */
+  function fav(letter, color) {
+    var svg = "<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16'>" +
+      "<rect width='16' height='16' rx='4' fill='" + color + "'/>" +
+      "<text x='8' y='12' font-size='10' fill='white' text-anchor='middle' font-family='sans-serif'>" +
+      letter + "</text></svg>";
+    return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+  }
+
+  var TABS = [
+    // Japan trip — opener chain that started from a Google search
+    { id: 1, openerTabId: null, groupId: -1, url: "https://www.google.com/search?q=tokyo+5+day+itinerary", title: "tokyo 5 day itinerary - Google Search", favIconUrl: fav("G", "#4285f4") },
+    { id: 2, openerTabId: 1, groupId: -1, url: "https://www.japan-guide.com/e/e2164.html", title: "Tokyo Travel Guide - japan-guide.com", favIconUrl: fav("J", "#c0392b") },
+    { id: 3, openerTabId: 1, groupId: -1, url: "https://www.tripadvisor.com/Tourism-Tokyo.html", title: "15 Best Things to Do in Tokyo (2026) - Tripadvisor", favIconUrl: fav("T", "#1a8f6b") },
+    { id: 4, openerTabId: 1, groupId: -1, url: "https://www.google.com/maps/place/Tokyo", title: "Tokyo - Google Maps", favIconUrl: fav("M", "#34a853") },
+
+    // React bug — another opener chain from a search
+    { id: 10, openerTabId: null, groupId: -1, url: "https://www.google.com/search?q=react+useState+not+updating", title: "react useState not updating - Google Search", favIconUrl: fav("G", "#4285f4") },
+    { id: 11, openerTabId: 10, groupId: -1, url: "https://stackoverflow.com/questions/54069253", title: "reactjs - useState set method not reflecting change immediately - Stack Overflow", favIconUrl: fav("S", "#e67e22") },
+    { id: 12, openerTabId: 10, groupId: -1, url: "https://github.com/facebook/react/issues/14066", title: "Bug: setState in useEffect loops · Issue #14066 · facebook/react", favIconUrl: fav("H", "#24292f") },
+    { id: 13, openerTabId: 10, groupId: -1, url: "https://react.dev/reference/react/useState", title: "useState - React", favIconUrl: fav("R", "#149eca") },
+
+    // Standing desk — an existing Chrome tab group (groupId 7), no search tab
+    { id: 20, openerTabId: null, groupId: 7, url: "https://www.nytimes.com/wirecutter/reviews/best-standing-desks/", title: "The 4 Best Standing Desks of 2026 - Wirecutter", favIconUrl: fav("W", "#111111") },
+    { id: 21, openerTabId: null, groupId: 7, url: "https://www.reddit.com/r/StandingDesks/comments/abc", title: "Standing desk recommendations under $400? : r/StandingDesks", favIconUrl: fav("R", "#ff4500") },
+    { id: 22, openerTabId: null, groupId: 7, url: "https://www.ikea.com/us/en/p/bekant-desk-sit-stand", title: "BEKANT Desk sit/stand - IKEA", favIconUrl: fav("I", "#0058a3") },
+
+    // Stray YouTube tabs — loose singletons of one site, clump into "YouTube"
+    { id: 30, openerTabId: null, groupId: -1, url: "https://www.youtube.com/watch?v=jfKfPfyJRdk", title: "lofi hip hop radio - beats to relax/study to - YouTube", favIconUrl: fav("Y", "#ff0000") },
+    { id: 31, openerTabId: null, groupId: -1, url: "https://www.youtube.com/watch?v=bJUiWdM__Qw", title: "How to make perfect pasta - YouTube", favIconUrl: fav("Y", "#ff0000") },
+
+    // True singletons -> 其它
+    { id: 40, openerTabId: null, groupId: -1, url: "https://mail.google.com/mail/u/0/#inbox", title: "Inbox (3) - you@gmail.com - Gmail", favIconUrl: fav("@", "#ea4335") },
+    { id: 41, openerTabId: null, groupId: -1, url: "https://www.nytimes.com/2026/06/29/world/some-headline.html", title: "Some Big Headline Everyone Is Talking About - The New York Times", favIconUrl: fav("N", "#111111") },
+    { id: 42, openerTabId: null, groupId: -1, url: "https://www.notion.so/Project-Plan-abc123", title: "Project Plan - Notion", favIconUrl: fav("N", "#000000") }
+  ];
+
+  /* ---- turn groups into "sessions" and render (mirrors the real stash page) ---- */
+  var SESSIONS = TabHarborCore.groupTabs(TABS).map(function (g, i) {
+    return {
+      id: "demo" + i,
+      name: g.name,
+      autoName: g.autoName,
+      isOther: !!g.isOther,
+      stashedAt: Date.now() - i * 3600000,
+      tabs: g.tabs.map(function (t) { return { url: t.url, title: t.title, favIconUrl: t.favIconUrl }; })
+    };
+  });
+
+  var QUERY = "";
+  var OPEN = new Set(SESSIONS.length ? [SESSIONS[0].id] : []);
+
+  function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } }
+  function favImg(src) { var i = document.createElement("img"); i.src = src; return i; }
+
+  function node(s) {
+    var el = document.createElement("div");
+    el.className = "session" + (s.isOther ? " other" : "") + (OPEN.has(s.id) ? " open" : "");
+    var head = document.createElement("div"); head.className = "head";
+
+    var twist = document.createElement("span"); twist.className = "twist"; twist.textContent = "▶";
+    var name = document.createElement("div"); name.className = "name"; name.contentEditable = "true";
+    name.spellcheck = false; name.textContent = s.name; name.title = "点击修改名字";
+    name.addEventListener("click", function (e) { e.stopPropagation(); });
+    name.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); name.blur(); } });
+    name.addEventListener("blur", function () { s.name = name.textContent.trim() || s.autoName; });
+
+    var pill = document.createElement("span"); pill.className = "count-pill"; pill.textContent = s.tabs.length;
+    var restore = document.createElement("button"); restore.className = "btn-ghost"; restore.textContent = "恢复整组";
+    restore.addEventListener("click", function (e) { e.stopPropagation(); SESSIONS = SESSIONS.filter(function (x) { return x !== s; }); render(); });
+    var del = document.createElement("button"); del.className = "btn-ghost danger"; del.textContent = "删除";
+    del.addEventListener("click", function (e) { e.stopPropagation(); SESSIONS = SESSIONS.filter(function (x) { return x !== s; }); render(); });
+
+    head.appendChild(twist); head.appendChild(name); head.appendChild(pill);
+    head.appendChild(restore); head.appendChild(del);
+    head.addEventListener("click", function () { if (OPEN.has(s.id)) OPEN.delete(s.id); else OPEN.add(s.id); render(); });
+
+    var wrap = document.createElement("div"); wrap.className = "tabs";
+    s.tabs.forEach(function (t) {
+      var row = document.createElement("div"); row.className = "tab-row";
+      var title = document.createElement("span"); title.className = "t-title t-open"; title.textContent = t.title; title.title = t.url;
+      title.addEventListener("click", function () { window.open(t.url, "_blank"); });
+      var host = document.createElement("span"); host.className = "t-host"; host.textContent = hostOf(t.url);
+      row.appendChild(favImg(t.favIconUrl)); row.appendChild(title); row.appendChild(host);
+      wrap.appendChild(row);
+    });
+    el.appendChild(head); el.appendChild(wrap);
+    return el;
+  }
+
+  function render() {
+    var list = document.getElementById("list"); list.innerHTML = "";
+    var view = TabHarborCore.searchSessions(SESSIONS, QUERY);
+    if (!view.length) {
+      var e = document.createElement("div"); e.className = "empty";
+      e.textContent = SESSIONS.length ? ("没有匹配「" + QUERY + "」的标签页。") : "（演示已清空）";
+      list.appendChild(e); return;
+    }
+    view.forEach(function (s) { list.appendChild(node(s)); });
+  }
+
+  document.getElementById("q").addEventListener("input", function (e) { QUERY = e.target.value; render(); });
+  render();
+  </script>
+</body>
+</html>

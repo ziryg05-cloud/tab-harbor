@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Tab Harbor 标签港湾",
+  "version": "0.1.4",
+  "description": "把乱成一团的标签页一键安全收纳成带名字、能搜索、能整组恢复的会话。纯本地，无需登录，不上传任何数据。",
+  "permissions": ["tabs", "storage", "tabGroups"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Tab Harbor — 一键安全收纳标签页"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

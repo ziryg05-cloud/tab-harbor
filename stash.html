@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="utf-8" />
+  <title>Tab Harbor — 收纳页</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page">
+    <h1>收纳的标签页<span class="dot">.</span></h1>
+    <p class="lead">按网站类别归类，同类自动并到一起；每条链接后面标着它的收纳时间。</p>
+
+    <div class="toolbar">
+      <label class="search">
+        <span class="icon">⌕</span>
+        <input id="q" type="search" placeholder="搜标题或网址…" autocomplete="off" />
+      </label>
+    </div>
+
+    <div id="list"></div>
+  </div>
+
+  <script src="core.js"></script>
+  <script src="stash.js"></script>
+</body>
+</html>
